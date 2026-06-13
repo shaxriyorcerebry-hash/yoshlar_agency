@@ -116,13 +116,11 @@ class ProfileService {
     String? fullName,
     String? phone,
     String? email,
-    String? avatarUrl,
   }) async {
     final data = <String, dynamic>{};
     if (fullName != null) data['fullName'] = fullName;
     if (phone != null) data['phone'] = phone;
     if (email != null) data['email'] = email;
-    if (avatarUrl != null) data['avatarUrl'] = avatarUrl;
     final res = await DioClient.dio.patch('/api/profile', data: data);
     return res.data as Map<String, dynamic>;
   }

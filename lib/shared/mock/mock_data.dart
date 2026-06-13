@@ -1,6 +1,5 @@
 import '../../features/auth/auth_provider.dart';
 import '../../features/youth/models/youth_model.dart';
-import '../../features/plans/models/plan_model.dart';
 import '../../features/meetings/models/meeting_model.dart';
 
 class MockData {
@@ -116,95 +115,13 @@ class MockData {
     ),
   ];
 
-  static final List<PlanModel> plans = [
-    PlanModel(
-      id: 'p1',
-      youthId: 'y1',
-      youthName: 'Qodirov Jasur Baxtiyorovich',
-      title: 'Biznes reja ishlab chiqish',
-      goal: 'Tadbirkorlik loyihasini boshlash',
-      status: PlanStatus.inProgress,
-      progress: 60,
-      startDate: DateTime(2026, 5, 1),
-      endDate: DateTime(2026, 7, 31),
-      milestones: const [
-        Milestone(id: 'm1', title: 'Bozor tahlili', isDone: true),
-        Milestone(id: 'm2', title: 'Biznes reja yozish', isDone: true),
-        Milestone(id: 'm3', title: 'Moliyalashtirish manbasini topish', isDone: false),
-        Milestone(id: 'm4', title: "Ro'yxatdan o'tish", isDone: false),
-      ],
-    ),
-    PlanModel(
-      id: 'p2',
-      youthId: 'y2',
-      youthName: 'Toshmatova Zilola Hamidovna',
-      title: "IT kursiga o'qish",
-      goal: "Web dasturlashni o'rganish",
-      status: PlanStatus.inProgress,
-      progress: 40,
-      startDate: DateTime(2026, 4, 15),
-      endDate: DateTime(2026, 8, 15),
-      milestones: const [
-        Milestone(id: 'm5', title: 'HTML/CSS asoslari', isDone: true),
-        Milestone(id: 'm6', title: 'JavaScript kirish', isDone: false),
-        Milestone(id: 'm7', title: "React o'rganish", isDone: false),
-      ],
-    ),
-    PlanModel(
-      id: 'p3',
-      youthId: 'y4',
-      youthName: 'Nazarova Dildora Sobirovna',
-      title: 'Hunarmandchilik ustaxonasi ochish',
-      goal: 'Kashtachilik biznesini boshlash',
-      status: PlanStatus.draft,
-      progress: 10,
-      startDate: DateTime(2026, 6, 1),
-      endDate: DateTime(2026, 10, 1),
-      milestones: const [
-        Milestone(id: 'm8', title: 'Joy tanlash', isDone: false),
-        Milestone(id: 'm9', title: 'Asbob-uskunalar sotib olish', isDone: false),
-        Milestone(id: 'm10', title: 'Dastlabki buyurtmalar', isDone: false),
-      ],
-    ),
-    PlanModel(
-      id: 'p4',
-      youthId: 'y3',
-      youthName: 'Raximov Sherzod Ulugbekovich',
-      title: 'Ish joyiga joylashish',
-      goal: 'Doimiy ish topish',
-      status: PlanStatus.completed,
-      progress: 100,
-      startDate: DateTime(2026, 2, 1),
-      endDate: DateTime(2026, 4, 30),
-      milestones: const [
-        Milestone(id: 'm11', title: 'Resume tayyorlash', isDone: true),
-        Milestone(id: 'm12', title: 'Intervyuga tayyorlanish', isDone: true),
-        Milestone(id: 'm13', title: 'Ish topish', isDone: true),
-      ],
-    ),
-    PlanModel(
-      id: 'p5',
-      youthId: 'y7',
-      youthName: 'Mirzayev Dilshod Karimovich',
-      title: "Do'kon kengaytirish",
-      goal: 'Savdo hajmini ikki barobarga oshirish',
-      status: PlanStatus.cancelled,
-      progress: 20,
-      startDate: DateTime(2026, 3, 1),
-      endDate: DateTime(2026, 6, 30),
-      milestones: const [
-        Milestone(id: 'm14', title: 'Kapital jalb qilish', isDone: false),
-        Milestone(id: 'm15', title: 'Yangi tovar assortimenti', isDone: false),
-      ],
-    ),
-  ];
-
   static final List<MeetingModel> meetings = [
     MeetingModel(
       id: 'mt1',
       youthId: 'y1',
       youthName: 'Qodirov Jasur Baxtiyorovich',
       scheduledAt: DateTime(2026, 6, 12, 10, 0),
+      type: 'individual',
       location: 'Bekobod tumani hokimligi, 203-xona',
       agenda: 'Biznes reja muhokamasi va moliyalashtirish masalalari',
       attendanceStatus: AttendanceStatus.scheduled,
@@ -215,6 +132,7 @@ class MockData {
       youthId: 'y2',
       youthName: 'Toshmatova Zilola Hamidovna',
       scheduledAt: DateTime(2026, 6, 5, 14, 30),
+      type: 'online',
       location: 'Online (Telegram)',
       agenda: 'IT kursi borishi haqida hisobot',
       attendanceStatus: AttendanceStatus.attended,
@@ -225,6 +143,7 @@ class MockData {
       youthId: 'y9',
       youthName: 'Sotvoldiyev Nurbek Hamroyevich',
       scheduledAt: DateTime(2026, 6, 3, 11, 0),
+      type: 'individual',
       location: 'Bekobod bandlik markazi',
       agenda: "Kasb ta'limi kurslari haqida maslahat",
       attendanceStatus: AttendanceStatus.noShow,
@@ -235,6 +154,7 @@ class MockData {
       youthId: 'y4',
       youthName: 'Nazarova Dildora Sobirovna',
       scheduledAt: DateTime(2026, 6, 8, 9, 0),
+      type: 'group',
       location: 'Bekobod tumani hokimligi',
       agenda: 'Hunarmandchilik ustaxonasi loyihasi muhokamasi',
       attendanceStatus: AttendanceStatus.rescheduled,
@@ -246,6 +166,7 @@ class MockData {
       youthId: 'y6',
       youthName: 'Xolmatova Sarvinoz Akbarovna',
       scheduledAt: DateTime(2026, 6, 1, 15, 0),
+      type: 'online',
       location: 'Online (Zoom)',
       agenda: "Ish sharoiti va ko'nikma oshirish",
       attendanceStatus: AttendanceStatus.attended,
@@ -257,6 +178,7 @@ class MockData {
       youthId: 'y7',
       youthName: 'Mirzayev Dilshod Karimovich',
       scheduledAt: DateTime(2026, 6, 18, 13, 0),
+      type: 'phone',
       location: 'Bekobod tumani hokimligi, 105-xona',
       agenda: 'Reja bekor qilinishi haqida muhokama',
       attendanceStatus: AttendanceStatus.scheduled,

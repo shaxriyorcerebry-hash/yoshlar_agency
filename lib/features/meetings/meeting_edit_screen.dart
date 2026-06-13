@@ -11,6 +11,13 @@ import 'models/meeting_model.dart';
 import 'providers/meeting_provider.dart';
 import 'services/meeting_service.dart';
 
+const _meetingTypes = [
+  ('individual', 'Individual (1:1)'),
+  ('group', 'Guruh'),
+  ('online', 'Online'),
+  ('phone', 'Telefon'),
+];
+
 class MeetingEditScreen extends ConsumerStatefulWidget {
   final String meetingId;
   const MeetingEditScreen({super.key, required this.meetingId});
@@ -26,11 +33,12 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
 
   late DateTime _date;
   late TimeOfDay _time;
+  String _selectedType = 'individual';
   bool _saving = false;
   bool _initialized = false;
 
   MeetingModel? get _meeting {
-    final meetings = ref.read(meetingNotifierProvider);
+    final meetings = ref.read(meetingNotifierProvider).valueOrNull ?? [];
     try {
       return meetings.firstWhere((m) => m.id == widget.meetingId);
     } catch (_) {
@@ -48,6 +56,7 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
         _agendaCtrl.text = m.agenda;
         _date = m.scheduledAt;
         _time = TimeOfDay.fromDateTime(m.scheduledAt);
+        _selectedType = m.type.isNotEmpty ? m.type : 'individual';
       } else {
         _date = DateTime.now().add(const Duration(days: 1));
         _time = const TimeOfDay(hour: 10, minute: 0);
@@ -64,6 +73,7 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
   }
 
   Future<void> _pickDate() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -71,7 +81,9 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
       lastDate: DateTime(2028),
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
+          colorScheme: isDark
+              ? const ColorScheme.dark(primary: AppColors.primary)
+              : const ColorScheme.light(primary: AppColors.primary),
         ),
         child: child!,
       ),
@@ -80,12 +92,15 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
   }
 
   Future<void> _pickTime() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final picked = await showTimePicker(
       context: context,
       initialTime: _time,
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
+          colorScheme: isDark
+              ? const ColorScheme.dark(primary: AppColors.primary)
+              : const ColorScheme.light(primary: AppColors.primary),
         ),
         child: child!,
       ),
@@ -108,6 +123,7 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
         scheduledAt: scheduledAt,
         location: _locationCtrl.text.trim(),
         agenda: _agendaCtrl.text.trim(),
+        type: _selectedType,
       );
 
       final currentMeeting = _meeting;
@@ -145,10 +161,12 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final fillColor = theme.inputDecorationTheme.fillColor ?? cs.surface;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
         leading: const BackButton(),
         title: const Text('Uchrashuv tahrirlash'),
       ),
@@ -161,12 +179,13 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: cs.surface,
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 8)
+                      color: cs.shadow.withValues(alpha: 0.06),
+                      blurRadius: 8,
+                    ),
                   ],
                 ),
                 child: Column(
@@ -178,6 +197,7 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
                             label: 'Sana',
                             value: _fmtDate(_date),
                             icon: Icons.calendar_today_outlined,
+                            fillColor: fillColor,
                             onTap: _pickDate,
                           ),
                         ),
@@ -187,10 +207,19 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
                             label: 'Vaqt',
                             value: _fmtTime(_time),
                             icon: Icons.access_time_outlined,
+                            fillColor: fillColor,
                             onTap: _pickTime,
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 14),
+                    _TypeDropdown(
+                      value: _selectedType,
+                      fillColor: fillColor,
+                      onChanged: (v) {
+                        if (v != null) setState(() => _selectedType = v);
+                      },
                     ),
                     const SizedBox(height: 14),
                     AppTextField(
@@ -213,8 +242,7 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              AppButton(
-                  label: 'Saqlash', isLoading: _saving, onPressed: _save),
+              AppButton(label: 'Saqlash', isLoading: _saving, onPressed: _save),
               const SizedBox(height: 16),
             ],
           ),
@@ -224,48 +252,115 @@ class _MeetingEditScreenState extends ConsumerState<MeetingEditScreen> {
   }
 }
 
+class _TypeDropdown extends StatelessWidget {
+  final String value;
+  final Color fillColor;
+  final ValueChanged<String?> onChanged;
+
+  const _TypeDropdown({
+    required this.value,
+    required this.fillColor,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Uchrashuv turi',
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: cs.onSurface,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          value: value,
+          dropdownColor: cs.surface,
+          style: GoogleFonts.inter(fontSize: 14, color: cs.onSurface),
+          items: _meetingTypes
+              .map((t) => DropdownMenuItem(
+                    value: t.$1,
+                    child: Text(t.$2, style: GoogleFonts.inter(fontSize: 14)),
+                  ))
+              .toList(),
+          onChanged: onChanged,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: fillColor,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cs.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cs.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cs.primary, width: 2),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PickerField extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+  final Color fillColor;
   final VoidCallback onTap;
 
   const _PickerField({
     required this.label,
     required this.value,
     required this.icon,
+    required this.fillColor,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary)),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: cs.onSurface,
+          ),
+        ),
         const SizedBox(height: 6),
         GestureDetector(
           onTap: onTap,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: fillColor,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: cs.outline),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: AppColors.textSecondary),
+                Icon(icon, size: 16, color: cs.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(value,
-                      style: GoogleFonts.inter(
-                          fontSize: 14, color: AppColors.textPrimary)),
+                  child: Text(
+                    value,
+                    style: GoogleFonts.inter(fontSize: 14, color: cs.onSurface),
+                  ),
                 ),
               ],
             ),

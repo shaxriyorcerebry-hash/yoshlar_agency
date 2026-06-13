@@ -33,6 +33,8 @@ class YouthModel {
   final YouthStatus status;
   final String district;
   final String notes;
+  final DateTime? lastMeetingAt;
+  final DateTime? dateOfBirth;
 
   const YouthModel({
     required this.id,
@@ -43,9 +45,13 @@ class YouthModel {
     required this.status,
     required this.district,
     required this.notes,
+    this.lastMeetingAt,
+    this.dateOfBirth,
   });
 
   factory YouthModel.fromJson(Map<String, dynamic> json) {
+    final raw = json['lastMeetingAt'] as String?;
+    final dob = json['dateOfBirth'] as String?;
     return YouthModel(
       id: json['id'] as String,
       fullName: (json['fullName'] as String?) ?? '',
@@ -55,6 +61,8 @@ class YouthModel {
       status: _parseStatus(json['status'] as String? ?? ''),
       district: (json['districtId'] as String?) ?? '',
       notes: (json['notes'] as String?) ?? '',
+      lastMeetingAt: raw != null ? DateTime.tryParse(raw) : null,
+      dateOfBirth: dob != null ? DateTime.tryParse(dob) : null,
     );
   }
 
@@ -71,6 +79,12 @@ class YouthModel {
     }
   }
 
+  bool get isUnseen {
+    if (lastMeetingAt == null) return true;
+    return lastMeetingAt!
+        .isBefore(DateTime.now().subtract(const Duration(days: 7)));
+  }
+
   YouthModel copyWith({
     String? phone,
     String? notes,
@@ -85,6 +99,8 @@ class YouthModel {
       status: status ?? this.status,
       district: district,
       notes: notes ?? this.notes,
+      lastMeetingAt: lastMeetingAt,
+      dateOfBirth: dateOfBirth,
     );
   }
 

@@ -6,13 +6,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../features/auth/auth_provider.dart';
-import '../../features/youth/models/youth_model.dart';
-import '../../features/youth/providers/youth_provider.dart';
-import '../../features/plans/models/plan_model.dart';
-import '../../features/plans/providers/plan_provider.dart';
+import '../../features/masul/models/masul_model.dart';
+import '../../features/masul/providers/masul_provider.dart';
 import '../../features/meetings/models/meeting_model.dart';
 import '../../features/meetings/providers/meeting_provider.dart';
-import '../../shared/widgets/status_badge.dart';
+import '../../features/youth/providers/youth_provider.dart';
 import '../../core/router/shell_key.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -48,9 +46,15 @@ class DashboardScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                child: const _RecentYouth(),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
+                child: Column(
+                  children: [
+                    _TodayMeetingsCard(),
+                    SizedBox(height: 12),
+                    _BottomTwoCards(),
+                  ],
+                ),
               ),
             ],
           ),
@@ -222,15 +226,11 @@ class _StatsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
-    final youths = ref.watch(youthNotifierProvider);
-    final plans = ref.watch(planNotifierProvider);
-    final meetings = ref.watch(meetingNotifierProvider);
-
-    final completedPlans =
-        (plans ?? []).where((p) => p.status == PlanStatus.completed).length;
-    final scheduledMeetings = meetings
-        .where((m) => m.attendanceStatus == AttendanceStatus.scheduled)
-        .length;
+    final statsAsync = ref.watch(masulStatsProvider);
+    final stats = statsAsync.valueOrNull ?? MasulStats.empty;
+    final youthAsync = ref.watch(youthNotifierProvider);
+    final youthList = youthAsync.valueOrNull ?? [];
+    final unseenCount = youthList.where((y) => y.isUnseen).length;
 
     const double cardW = 165;
     return SingleChildScrollView(
@@ -243,12 +243,12 @@ class _StatsRow extends ConsumerWidget {
             width: cardW,
             child: _StatCard(
               title: l10n.assignedYouth,
-              value: '${youths.length}',
+              value: statsAsync.isLoading ? '—' : '${stats.totalYouth}',
               icon: Icons.people_alt_outlined,
               iconBg: const Color(0xFFE0F2F1),
               iconColor: const Color(0xFF0D9488),
               subIcon: Icons.people_outline,
-              subText: youths.isEmpty ? 'Yuklanmoqda...' : l10n.lastMonthUp,
+              subText: statsAsync.isLoading ? 'Yuklanmoqda...' : '${stats.active} faol',
               subColor: AppColors.success,
               onTap: () => context.go('/home/youth'),
             ),
@@ -257,28 +257,13 @@ class _StatsRow extends ConsumerWidget {
           SizedBox(
             width: cardW,
             child: _StatCard(
-              title: l10n.individualPlans,
-              value: '${(plans ?? []).length}',
-              icon: Icons.description_outlined,
-              iconBg: const Color(0xFFE8F5E9),
-              iconColor: const Color(0xFF16A34A),
-              subIcon: Icons.check_circle_outline,
-              subText: '$completedPlans ${l10n.completedSuffix}',
-              subColor: AppColors.primary,
-              onTap: () => context.push('/home/plans'),
-            ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: cardW,
-            child: _StatCard(
               title: l10n.meetings,
-              value: '${meetings.length}',
+              value: statsAsync.isLoading ? '—' : '${stats.meetingsUpcoming}',
               icon: Icons.calendar_today_outlined,
               iconBg: const Color(0xFFE8EAF6),
               iconColor: const Color(0xFF3F51B5),
               subIcon: Icons.access_time_outlined,
-              subText: '$scheduledMeetings ${l10n.scheduledSuffix}',
+              subText: 'Rejalashtirilgan',
               subColor: const Color(0xFFF59E0B),
               onTap: () => context.go('/home/meetings'),
             ),
@@ -287,14 +272,15 @@ class _StatsRow extends ConsumerWidget {
           SizedBox(
             width: cardW,
             child: _StatCard(
-              title: l10n.avgAiScore,
-              value: '0%',
-              icon: Icons.show_chart_rounded,
-              iconBg: const Color(0xFFF3F4F6),
-              iconColor: const Color(0xFF6366F1),
-              subIcon: Icons.arrow_upward_rounded,
-              subText: l10n.lastMonthUp,
-              subColor: AppColors.success,
+              title: l10n.unseenYouth,
+              value: youthAsync.isLoading ? '—' : '$unseenCount',
+              icon: Icons.person_remove_outlined,
+              iconBg: const Color(0xFFFFF0E6),
+              iconColor: const Color(0xFFF97316),
+              subIcon: Icons.remove_red_eye_outlined,
+              subText: '7 kun ko\'rilmagan',
+              subColor: const Color(0xFFF97316),
+              onTap: () => context.go('/home/youth?filter=unseen'),
             ),
           ),
         ],
@@ -414,147 +400,309 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _RecentYouth extends ConsumerWidget {
-  const _RecentYouth();
+
+// ── Bugungi uchrashuvlar card ─────────────────────────────────────────────
+
+class _TodayMeetingsCard extends ConsumerWidget {
+  const _TodayMeetingsCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = ref.watch(l10nProvider);
-    final youths = ref.watch(youthNotifierProvider);
-    final recent = youths.take(3).toList();
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              l10n.recentYouth,
-              style: GoogleFonts.inter(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
+    final today = DateTime.now();
+    final dateStr =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+
+    final upcomingAsync = ref.watch(upcomingMeetingsProvider(1));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.access_time_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Bugungi uchrashuvlar',
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            dateStr,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          upcomingAsync.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
-            TextButton(
-              onPressed: () => context.go('/home/youth'),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                l10n.viewAll,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
+            error: (_, __) => Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Uchrashuvlarni yuklashda xato',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (youths.isEmpty)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text('Yuklanmoqda...',
-                  style: GoogleFonts.inter(color: scheme.onSurfaceVariant)),
-            ),
-          )
-        else
-          ...recent.map((y) => _YouthTile(youth: y)),
-      ],
+            data: (meetings) {
+              if (meetings.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      "Bugun uchun rejalashtirilgan uchrashuv yo'q",
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: meetings.map((m) => _TodayMeetingTile(m)).toList(),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _YouthTile extends StatelessWidget {
-  final YouthModel youth;
-  const _YouthTile({required this.youth});
+class _TodayMeetingTile extends StatelessWidget {
+  final MeetingModel meeting;
+  const _TodayMeetingTile(this.meeting);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final time =
+        '${meeting.scheduledAt.hour.toString().padLeft(2, '0')}:${meeting.scheduledAt.minute.toString().padLeft(2, '0')}';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8EAF6),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(
+                time,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF3F51B5),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  meeting.youthName,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (meeting.location.isNotEmpty)
+                  Text(
+                    meeting.location,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Reja muddati yaqin + Bu hafta ko'rilmagan ─────────────────────────────
+
+class _BottomTwoCards extends ConsumerWidget {
+  const _BottomTwoCards();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final youths = ref.watch(youthNotifierProvider).valueOrNull ?? [];
+    final unseen = youths.where((y) => y.isUnseen).toList();
+
+    return _SmallInfoCard(
+      icon: Icons.remove_red_eye_outlined,
+      iconColor: const Color(0xFF6366F1),
+      iconBgColor: const Color(0xFFEEF2FF),
+      title: "Bu hafta ko'rilmagan yoshlar",
+      subtitle: unseen.isEmpty
+          ? "Shu haftada uchrashuv bo'lmagan"
+          : "${unseen.length} ta yosh uchrashuvsiz",
+      emptyText: "Barcha yoshlar shu hafta ko'rildi ✓",
+      isEmpty: unseen.isEmpty,
+      onTap: () => context.go('/home/youth?filter=unseen'),
+    );
+  }
+}
+
+class _SmallInfoCard extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBgColor;
+  final String title;
+  final String subtitle;
+  final String emptyText;
+  final bool isEmpty;
+  final VoidCallback? onTap;
+
+  const _SmallInfoCard({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBgColor,
+    required this.title,
+    required this.subtitle,
+    required this.emptyText,
+    required this.isEmpty,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
-      onTap: () => context.go('/home/youth/${youth.id}'),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Theme.of(context).dividerColor),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            _Avatar(initials: youth.initials),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    youth.fullName,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    youth.category,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            StatusBadge.youth(youth.status),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  final String initials;
-  const _Avatar({required this.initials});
-
-  @override
-  Widget build(BuildContext context) {
     return Container(
-      width: 42,
-      height: 42,
-      decoration: const BoxDecoration(
-        color: AppColors.avatarBg,
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: Text(
-          initials,
-          style: GoogleFonts.inter(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-        ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? iconColor.withValues(alpha: 0.15)
+                      : iconBgColor,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: iconColor, size: 18),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: onTap,
+                child: Text(
+                  'Barchasi',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: scheme.onSurfaceVariant,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 14),
+          if (isEmpty)
+            Text(
+              emptyText,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: scheme.onSurfaceVariant,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
       ),
     );
   }

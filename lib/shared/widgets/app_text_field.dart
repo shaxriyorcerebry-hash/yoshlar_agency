@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../core/theme/app_theme.dart';
 
 class AppTextField extends StatefulWidget {
   final String label;
@@ -45,6 +44,8 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -53,7 +54,7 @@ class _AppTextFieldState extends State<AppTextField> {
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
+            color: scheme.onSurface,
           ),
         ),
         const SizedBox(height: 6),
@@ -65,18 +66,21 @@ class _AppTextFieldState extends State<AppTextField> {
           onChanged: widget.onChanged,
           maxLines: widget.obscureText ? 1 : widget.maxLines,
           readOnly: widget.readOnly,
-          style: GoogleFonts.inter(fontSize: 14, color: AppColors.textPrimary),
+          style: GoogleFonts.inter(fontSize: 14, color: scheme.onSurface),
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: widget.prefixIcon != null
-                ? Icon(widget.prefixIcon, size: 18, color: AppColors.textSecondary)
+                ? Icon(widget.prefixIcon,
+                    size: 18, color: scheme.onSurfaceVariant)
                 : null,
             suffixIcon: widget.obscureText
                 ? IconButton(
                     icon: Icon(
-                      _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _obscure
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 18,
-                      color: AppColors.textSecondary,
+                      color: scheme.onSurfaceVariant,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   )

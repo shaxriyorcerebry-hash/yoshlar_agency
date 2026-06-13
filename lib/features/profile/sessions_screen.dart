@@ -17,11 +17,12 @@ class SessionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(_sessionsProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: scheme.surface,
         leading: const BackButton(),
         title: const Text('Faol sessiyalar'),
         actions: [
@@ -55,7 +56,7 @@ class SessionsScreen extends ConsumerWidget {
               const Icon(Icons.error_outline, size: 48, color: AppColors.error),
               const SizedBox(height: 12),
               Text('Yuklab bo\'lmadi',
-                  style: GoogleFonts.inter(color: AppColors.textSecondary)),
+                  style: GoogleFonts.inter(color: scheme.onSurfaceVariant)),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => ref.invalidate(_sessionsProvider),

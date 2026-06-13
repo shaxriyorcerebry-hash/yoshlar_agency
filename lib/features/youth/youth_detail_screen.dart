@@ -5,10 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/status_badge.dart';
-import '../plans/providers/plan_provider.dart';
 import '../meetings/providers/meeting_provider.dart';
 import '../meetings/models/meeting_model.dart';
-import '../plans/models/plan_model.dart';
 import 'models/youth_model.dart';
 import 'providers/youth_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -27,11 +25,14 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
   late TextEditingController _phoneCtrl;
   late TextEditingController _notesCtrl;
   bool _editing = false;
+  // Oxirgi sinxronlangan qiymatlar — build() da keraksiz controller yangilanishini oldini oladi
+  String _lastPhone = '';
+  String _lastNotes = '';
 
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
+    _tab = TabController(length: 1, vsync: this);
     _phoneCtrl = TextEditingController();
     _notesCtrl = TextEditingController();
   }
@@ -44,23 +45,56 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
     super.dispose();
   }
 
+  // Faqat qiymat o'zgarganda controller ni yangilaydi — har build da emas
+  void _syncControllers(YouthModel youth) {
+    if (!_editing) {
+      if (_lastPhone != youth.phone) {
+        _lastPhone = youth.phone;
+        _phoneCtrl.text = youth.phone;
+      }
+      if (_lastNotes != youth.notes) {
+        _lastNotes = youth.notes;
+        _notesCtrl.text = youth.notes;
+      }
+    }
+  }
+
+  void _cancelEditing(YouthModel youth) {
+    // Reset kontrollerlarni server qiymatlariga qaytarish
+    _lastPhone = '';
+    _lastNotes = '';
+    setState(() => _editing = false);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final youths = ref.watch(youthNotifierProvider);
-    final youth = youths.firstWhere(
-      (y) => y.id == widget.youthId,
-      orElse: () => throw Exception('Not found'),
-    );
+    final scheme = Theme.of(context).colorScheme;
+    final youthAsync = ref.watch(youthNotifierProvider);
+    final youths = youthAsync.valueOrNull ?? [];
 
-    if (!_editing) {
-      _phoneCtrl.text = youth.phone;
-      _notesCtrl.text = youth.notes;
+    YouthModel? youth;
+    try {
+      youth = youths.firstWhere((y) => y.id == widget.youthId);
+    } catch (_) {}
+
+    if (youth == null) {
+      if (youthAsync.isLoading) {
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        );
+      }
+      return Scaffold(
+        appBar: AppBar(leading: const BackButton()),
+        body: const Center(child: Text('Yosh topilmadi')),
+      );
     }
 
+    _syncControllers(youth);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: scheme.surface,
         leading: const BackButton(),
         title: const Text('Yoshlar ma\'lumoti'),
         actions: [
@@ -68,16 +102,23 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
             TextButton(
               onPressed: () {
                 ref.read(youthNotifierProvider.notifier).updateYouth(
-                      youth.id,
+                      youth!.id,
                       phone: _phoneCtrl.text,
                       notes: _notesCtrl.text,
                     );
-                setState(() => _editing = false);
+                setState(() {
+                  _editing = false;
+                  _lastPhone = _phoneCtrl.text;
+                  _lastNotes = _notesCtrl.text;
+                });
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Saqlandi')),
                 );
               },
-              child: Text('Saqlash', style: GoogleFonts.inter(color: AppColors.primary, fontWeight: FontWeight.w600)),
+              child: Text('Saqlash',
+                  style: GoogleFonts.inter(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600)),
             )
           else
             IconButton(
@@ -92,11 +133,11 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
           TabBar(
             controller: _tab,
             labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
+            unselectedLabelColor: scheme.onSurfaceVariant,
             indicatorColor: AppColors.primary,
-            labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
+            labelStyle:
+                GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
             tabs: const [
-              Tab(text: 'Rejalar'),
               Tab(text: 'Uchrashuvlar'),
             ],
           ),
@@ -104,7 +145,6 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
             child: TabBarView(
               controller: _tab,
               children: [
-                _PlansTab(youthId: youth.id),
                 _MeetingsTab(youthId: youth.id),
               ],
             ),
@@ -113,7 +153,7 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
             _EditPanel(
               phoneCtrl: _phoneCtrl,
               notesCtrl: _notesCtrl,
-              onCancel: () => setState(() => _editing = false),
+              onCancel: () => _cancelEditing(youth!),
             ),
         ],
       ),
@@ -127,19 +167,26 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
-      color: AppColors.surface,
+      color: scheme.surface,
       padding: const EdgeInsets.all(20),
       child: Row(
         children: [
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(color: AppColors.avatarBg, shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+                color: AppColors.avatarBg, shape: BoxShape.circle),
             child: Center(
               child: Text(
                 youth.initials,
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -150,7 +197,10 @@ class _ProfileHeader extends StatelessWidget {
               children: [
                 Text(
                   youth.fullName,
-                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface),
                 ),
                 const SizedBox(height: 4),
                 Row(
@@ -158,19 +208,30 @@ class _ProfileHeader extends StatelessWidget {
                     StatusBadge.youth(youth.status),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: isDark
+                            ? scheme.surfaceContainerHighest
+                            : Theme.of(context).scaffoldBackgroundColor,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: Theme.of(context).dividerColor),
                       ),
-                      child: Text(youth.category, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
+                      child: Text(youth.category,
+                          style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 _InfoRow(icon: Icons.phone_outlined, text: youth.phone),
-                _InfoRow(icon: Icons.location_on_outlined, text: youth.address),
+                if (youth.dateOfBirth != null)
+                  _InfoRow(
+                    icon: Icons.cake_outlined,
+                    text:
+                        '${youth.dateOfBirth!.day.toString().padLeft(2, '0')}.${youth.dateOfBirth!.month.toString().padLeft(2, '0')}.${youth.dateOfBirth!.year}',
+                  ),
               ],
             ),
           ),
@@ -187,76 +248,17 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Row(
         children: [
-          Icon(icon, size: 13, color: AppColors.textSecondary),
+          Icon(icon, size: 13, color: scheme.onSurfaceVariant),
           const SizedBox(width: 4),
           Expanded(
-            child: Text(text, style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlansTab extends ConsumerWidget {
-  final String youthId;
-  const _PlansTab({required this.youthId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final plans = (ref.watch(planNotifierProvider) ?? []).where((p) => p.youthId == youthId).toList();
-    if (plans.isEmpty) {
-      return Center(child: Text('Rejalar yo\'q', style: GoogleFonts.inter(color: AppColors.textSecondary)));
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: plans.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, i) => _MiniPlanCard(plan: plans[i]),
-    );
-  }
-}
-
-class _MiniPlanCard extends StatelessWidget {
-  final PlanModel plan;
-  const _MiniPlanCard({required this.plan});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(plan.title,
-                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-              ),
-              StatusBadge.plan(plan.status),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: plan.progress / 100,
-            backgroundColor: AppColors.border,
-            valueColor: const AlwaysStoppedAnimation(AppColors.primary),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${plan.progress}% • ${plan.doneMilestones}/${plan.milestones.length} bosqich',
-            style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary),
+            child: Text(text,
+                style: GoogleFonts.inter(
+                    fontSize: 12, color: scheme.onSurfaceVariant)),
           ),
         ],
       ),
@@ -270,9 +272,21 @@ class _MeetingsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final meetings = ref.watch(meetingNotifierProvider).where((m) => m.youthId == youthId).toList();
+    final scheme = Theme.of(context).colorScheme;
+    final meetingsAsync = ref.watch(meetingNotifierProvider);
+    final meetings = (meetingsAsync.valueOrNull ?? [])
+        .where((m) => m.youthId == youthId)
+        .toList();
+
+    if (meetingsAsync.isLoading && meetings.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
     if (meetings.isEmpty) {
-      return Center(child: Text('Uchrashuvlar yo\'q', style: GoogleFonts.inter(color: AppColors.textSecondary)));
+      return Center(
+          child: Text('Uchrashuvlar yo\'q',
+              style: GoogleFonts.inter(color: scheme.onSurfaceVariant)));
     }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
@@ -289,34 +303,45 @@ class _MiniMeetingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return GestureDetector(
       onTap: () => context.push('/home/meetings/${meeting.id}/attendance'),
       child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8)],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(meeting.location,
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 2),
-                Text(
-                  '${meeting.scheduledAt.day}.${meeting.scheduledAt.month.toString().padLeft(2, '0')}.${meeting.scheduledAt.year} ${meeting.scheduledAt.hour}:${meeting.scheduledAt.minute.toString().padLeft(2, '0')}',
-                  style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
-                ),
-              ],
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
+                blurRadius: 8)
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(meeting.location,
+                      style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${meeting.scheduledAt.day}.${meeting.scheduledAt.month.toString().padLeft(2, '0')}.${meeting.scheduledAt.year} ${meeting.scheduledAt.hour}:${meeting.scheduledAt.minute.toString().padLeft(2, '0')}',
+                    style: GoogleFonts.inter(
+                        fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
             ),
-          ),
-          StatusBadge.meeting(meeting.attendanceStatus),
-        ],
-      ),
+            StatusBadge.meeting(meeting.attendanceStatus),
+          ],
+        ),
       ),
     );
   }
@@ -335,22 +360,31 @@ class _EditPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Container(
-      color: AppColors.surface,
+      color: scheme.surface,
       padding: EdgeInsets.only(
-        left: 16, right: 16, top: 16,
+        left: 16,
+        right: 16,
+        top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppTextField(label: 'Telefon', controller: phoneCtrl, prefixIcon: Icons.phone_outlined),
+          AppTextField(
+              label: 'Telefon',
+              controller: phoneCtrl,
+              prefixIcon: Icons.phone_outlined),
           const SizedBox(height: 12),
           AppTextField(label: 'Izohlar', controller: notesCtrl, maxLines: 3),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: AppButton(label: 'Bekor', isOutlined: true, onPressed: onCancel)),
+              Expanded(
+                  child: AppButton(
+                      label: 'Bekor', isOutlined: true, onPressed: onCancel)),
             ],
           ),
         ],

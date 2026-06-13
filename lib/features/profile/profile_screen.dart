@@ -1,16 +1,99 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../features/masul/services/masul_service.dart';
 import '../auth/auth_provider.dart';
 
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _uploadingAvatar = false;
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    Navigator.pop(context);
+    final picker = ImagePicker();
+    final picked = 
+    await picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 800,
+    );
+    if (picked == null) return;
+
+    setState(() => _uploadingAvatar = true);
+    try {
+      final url = await MasulService.uploadAvatar(File(picked.path));
+      if (url != null && mounted) {
+        final user = ref.read(authProvider).user;
+        if (user != null) {
+          ref.read(authProvider.notifier).updateUser(
+                user.copyWith(avatarUrl: url),
+              );
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Rasm yuklashda xato yuz berdi')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
+  void _showAvatarPicker() {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              decoration: BoxDecoration(
+                color: scheme.outline,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text('Galereyadan tanlash',
+                  style: GoogleFonts.inter(fontSize: 14)),
+              onTap: () => _pickAndUpload(ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: Text('Kamera',
+                  style: GoogleFonts.inter(fontSize: 14)),
+              onTap: () => _pickAndUpload(ImageSource.camera),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
     final l10n = ref.watch(l10nProvider);
     if (user == null) return const SizedBox.shrink();
@@ -24,7 +107,12 @@ class ProfileScreen extends ConsumerWidget {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            _ProfileHeader(user: user, l10n: l10n),
+            _ProfileHeader(
+              user: user,
+              l10n: l10n,
+              uploading: _uploadingAvatar,
+              onAvatarTap: _showAvatarPicker,
+            ),
             const SizedBox(height: 8),
             _MenuItem(
               icon: Icons.person_outline,
@@ -90,7 +178,15 @@ class ProfileScreen extends ConsumerWidget {
 class _ProfileHeader extends StatelessWidget {
   final UserModel user;
   final AppStrings l10n;
-  const _ProfileHeader({required this.user, required this.l10n});
+  final bool uploading;
+  final VoidCallback onAvatarTap;
+
+  const _ProfileHeader({
+    required this.user,
+    required this.l10n,
+    required this.uploading,
+    required this.onAvatarTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -101,19 +197,59 @@ class _ProfileHeader extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: Row(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-                color: AppColors.avatarBg, shape: BoxShape.circle),
-            child: Center(
-              child: Text(
-                user.initials,
-                style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700),
-              ),
+          GestureDetector(
+            onTap: uploading ? null : onAvatarTap,
+            child: Stack(
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: const BoxDecoration(
+                    color: AppColors.avatarBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: ClipOval(
+                    child: uploading
+                        ? const Center(
+                            child: SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        : user.avatarUrl != null
+                            ? Image.network(
+                                user.avatarUrl!,
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _Initials(user),
+                              )
+                            : _Initials(user),
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.surface, width: 2),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt,
+                      size: 12,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 16),
@@ -146,6 +282,25 @@ class _ProfileHeader extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Initials extends StatelessWidget {
+  final UserModel user;
+  const _Initials(this.user);
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        user.initials,
+        style: GoogleFonts.inter(
+          color: Colors.white,
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

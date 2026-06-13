@@ -11,6 +11,13 @@ import '../youth/providers/youth_provider.dart';
 import 'providers/meeting_provider.dart';
 import 'services/meeting_service.dart';
 
+const _meetingTypes = [
+  ('individual', 'Individual (1:1)'),
+  ('group', 'Guruh'),
+  ('online', 'Online'),
+  ('phone', 'Telefon'),
+];
+
 class MeetingFormScreen extends ConsumerStatefulWidget {
   const MeetingFormScreen({super.key});
 
@@ -24,6 +31,7 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
   final _agendaCtrl = TextEditingController();
 
   String? _selectedYouthId;
+  String _selectedType = 'individual';
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
   bool _saving = false;
@@ -36,6 +44,7 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
   }
 
   Future<void> _pickDate() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
@@ -43,7 +52,9 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
       lastDate: DateTime(2028),
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
+          colorScheme: isDark
+              ? const ColorScheme.dark(primary: AppColors.primary)
+              : const ColorScheme.light(primary: AppColors.primary),
         ),
         child: child!,
       ),
@@ -52,12 +63,15 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
   }
 
   Future<void> _pickTime() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final picked = await showTimePicker(
       context: context,
       initialTime: _time,
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.light(primary: AppColors.primary),
+          colorScheme: isDark
+              ? const ColorScheme.dark(primary: AppColors.primary)
+              : const ColorScheme.light(primary: AppColors.primary),
         ),
         child: child!,
       ),
@@ -86,11 +100,10 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
         scheduledAt: scheduledAt,
         location: _locationCtrl.text.trim(),
         agenda: _agendaCtrl.text.trim(),
-        type: 'individual',
+        type: _selectedType,
       );
 
-      // Youth nomini local state dan olamiz
-      final youths = ref.read(youthNotifierProvider);
+      final youths = ref.read(youthNotifierProvider).valueOrNull ?? [];
       final youthName = youths
           .where((y) => y.id == _selectedYouthId)
           .map((y) => y.fullName)
@@ -122,12 +135,10 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final youths = ref.watch(youthNotifierProvider);
+    final youths = ref.watch(youthNotifierProvider).valueOrNull ?? [];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
         leading: const BackButton(),
         title: const Text('Yangi uchrashuv'),
       ),
@@ -140,7 +151,7 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
               _Card(
                 child: Column(
                   children: [
-                    _DropdownField(
+                    _DropdownField<String>(
                       label: 'Yosh',
                       hint: 'Yoshni tanlang',
                       value: _selectedYouthId,
@@ -174,6 +185,22 @@ class _MeetingFormScreenState extends ConsumerState<MeetingFormScreen> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 14),
+                    _DropdownField<String>(
+                      label: 'Uchrashuv turi',
+                      hint: 'Turni tanlang',
+                      value: _selectedType,
+                      items: _meetingTypes
+                          .map((t) => DropdownMenuItem(
+                                value: t.$1,
+                                child: Text(t.$2,
+                                    style: GoogleFonts.inter(fontSize: 14)),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _selectedType = v);
+                      },
                     ),
                     const SizedBox(height: 14),
                     AppTextField(
@@ -212,14 +239,17 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06), blurRadius: 8)
+            color: cs.shadow.withValues(alpha: 0.06),
+            blurRadius: 8,
+          ),
         ],
       ),
       child: child,
@@ -227,12 +257,12 @@ class _Card extends StatelessWidget {
   }
 }
 
-class _DropdownField extends StatelessWidget {
+class _DropdownField<T> extends StatelessWidget {
   final String label;
   final String hint;
-  final String? value;
-  final List<DropdownMenuItem<String>> items;
-  final ValueChanged<String?> onChanged;
+  final T? value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
 
   const _DropdownField({
     required this.label,
@@ -244,35 +274,44 @@ class _DropdownField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary)),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: cs.onSurface,
+          ),
+        ),
         const SizedBox(height: 6),
-        DropdownButtonFormField<String>(
+        DropdownButtonFormField<T>(
           value: value,
+          dropdownColor: cs.surface,
           hint: Text(hint,
               style: GoogleFonts.inter(
-                  fontSize: 14, color: AppColors.textSecondary)),
+                  fontSize: 14, color: cs.onSurfaceVariant)),
           items: items,
           onChanged: onChanged,
+          style: GoogleFonts.inter(fontSize: 14, color: cs.onSurface),
           decoration: InputDecoration(
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.border)),
-            enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.border)),
-            focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide:
-                    const BorderSide(color: AppColors.primary, width: 2)),
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: theme.inputDecorationTheme.fillColor ?? cs.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cs.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cs.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cs.primary, width: 2),
+            ),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           ),
@@ -297,33 +336,40 @@ class _PickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final fillColor = theme.inputDecorationTheme.fillColor ?? cs.surface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary)),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: cs.onSurface,
+          ),
+        ),
         const SizedBox(height: 6),
         GestureDetector(
           onTap: onTap,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: fillColor,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: cs.outline),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: AppColors.textSecondary),
+                Icon(icon, size: 16, color: cs.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(value,
-                      style: GoogleFonts.inter(
-                          fontSize: 14, color: AppColors.textPrimary)),
+                  child: Text(
+                    value,
+                    style: GoogleFonts.inter(
+                        fontSize: 14, color: cs.onSurface),
+                  ),
                 ),
               ],
             ),

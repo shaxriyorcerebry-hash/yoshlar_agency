@@ -4,23 +4,70 @@ import '../network/secure_storage.dart';
 import '../../features/auth/auth_provider.dart';
 
 class AuthService {
-  /// App start: token bo'lsa /api/auth/me ni chaqiradi.
-  /// 200 → user qaytaradi, boshqa holatda null.
+  /// App start: 3 bosqichda sessiyani tiklaydi.
+  /// 1) accessToken → /api/auth/me
+  /// 2) refreshToken → yangi tokenlar → /api/auth/me
+  /// 3) saqlangan email/parol → login → /api/auth/me
+  /// Uchala yo'l ham ishlamasa → null (faqat bu holatda login sahifasi)
   static Future<UserModel?> tryRestoreSession() async {
+    // 1-bosqich: accessToken bilan urinib ko'r
     final token = await SecureStorage.getAccessToken();
-    if (token == null) return null;
-    try {
-      final res = await DioClient.dio.get('/api/auth/me');
-      return _userFromJson(res.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
-        await SecureStorage.clearTokens();
+    if (token != null) {
+      try {
+        final res = await DioClient.dio.get('/api/auth/me');
+        return _userFromJson(res.data as Map<String, dynamic>);
+      } on DioException catch (e) {
+        if (e.response?.statusCode != 401) return null;
+        // 401 → keyingi bosqichga o'tadi
       }
-      return null;
+    }
+
+    // 2-bosqich: refreshToken bilan yangi token ol
+    if (await _tryRefreshTokens()) {
+      try {
+        final res = await DioClient.dio.get('/api/auth/me');
+        return _userFromJson(res.data as Map<String, dynamic>);
+      } catch (_) {}
+    }
+
+    // 3-bosqich: saqlangan email/parol bilan qayta login
+    final creds = await SecureStorage.getCredentials();
+    if (creds != null) {
+      try {
+        return await login(creds.email, creds.password);
+      } catch (_) {}
+    }
+
+    // Hamma yo'l tugadi — faqat shu holatda login sahifasi ko'rinadi
+    await SecureStorage.clearTokens();
+    return null;
+  }
+
+  static Future<bool> _tryRefreshTokens() async {
+    try {
+      final refresh = await SecureStorage.getRefreshToken();
+      if (refresh == null) return false;
+      final tempDio = Dio(
+        BaseOptions(
+          baseUrl: 'https://agency.gennis.uz',
+          headers: {'Content-Type': 'application/json'},
+        ),
+      );
+      final res = await tempDio.post(
+        '/api/auth/refresh',
+        data: {'refreshToken': refresh},
+      );
+      await SecureStorage.saveTokens(
+        res.data['accessToken'] as String,
+        res.data['refreshToken'] as String,
+      );
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
-  /// Login: tokenlarni saqlaydi, user qaytaradi.
+  /// Login: tokenlar + credentials ni saqlaydi, user qaytaradi.
   /// Xato bo'lsa DioException tashlanadi.
   static Future<UserModel> login(String email, String password) async {
     final res = await DioClient.dio.post('/api/auth/login', data: {
@@ -32,15 +79,16 @@ class AuthService {
       data['accessToken'] as String,
       data['refreshToken'] as String,
     );
+    await SecureStorage.saveCredentials(email, password);
     return _userFromJson(data['user'] as Map<String, dynamic>);
   }
 
-  /// Logout: server sessiyasini o'chiradi va tokenlarni tozalaydi.
+  /// Logout: faqat user o'zi bosganida — hamma ma'lumotni tozalaydi.
   static Future<void> logout() async {
     try {
       await DioClient.dio.post('/api/auth/logout');
     } catch (_) {}
-    await SecureStorage.clearTokens();
+    await SecureStorage.clearAll();
   }
 
   static UserModel _userFromJson(Map<String, dynamic> m) => UserModel(

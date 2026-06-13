@@ -102,6 +102,7 @@ class AppTheme {
   static ThemeData get darkTheme {
     const bg = Color(0xFF0F1117);
     const surface = Color(0xFF1C1F2A);
+    const inputFill = Color(0xFF252836);
     const border = Color(0xFF2D3045);
     const textPrimary = Color(0xFFE8EAED);
     const textSecondary = Color(0xFF9AA0AF);
@@ -141,7 +142,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: inputFill,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(

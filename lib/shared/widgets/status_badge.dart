@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/youth/models/youth_model.dart';
-import '../../features/plans/models/plan_model.dart';
 import '../../features/meetings/models/meeting_model.dart';
 
 class StatusBadge extends StatelessWidget {
@@ -37,16 +36,6 @@ class StatusBadge extends StatelessWidget {
           textColor: Colors.white,
         ),
     };
-  }
-
-  factory StatusBadge.plan(PlanStatus status) {
-    final (color, text) = switch (status) {
-      PlanStatus.draft => (AppColors.textSecondary, Colors.white),
-      PlanStatus.inProgress => (AppColors.primary, Colors.white),
-      PlanStatus.completed => (AppColors.success, Colors.white),
-      PlanStatus.cancelled => (AppColors.error, Colors.white),
-    };
-    return StatusBadge(label: status.label, color: color, textColor: text);
   }
 
   factory StatusBadge.meeting(AttendanceStatus status) {

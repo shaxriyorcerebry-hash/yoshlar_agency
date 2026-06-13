@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/status_badge.dart';
 import 'models/meeting_model.dart';
 import 'providers/meeting_provider.dart';
@@ -147,11 +148,12 @@ class _MeetingListScreenState extends ConsumerState<MeetingListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n        = ref.watch(l10nProvider);
-    final allMeetings = ref.watch(meetingNotifierProvider);
-    final filtered    = _applyFilter(allMeetings);
-    final items       = _flatItems(_group(filtered));
-    final scheme      = Theme.of(context).colorScheme;
+    final l10n          = ref.watch(l10nProvider);
+    final meetingsAsync = ref.watch(meetingNotifierProvider);
+    final allMeetings   = meetingsAsync.valueOrNull ?? [];
+    final filtered      = _applyFilter(allMeetings);
+    final items         = _flatItems(_group(filtered));
+    final scheme        = Theme.of(context).colorScheme;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -189,44 +191,54 @@ class _MeetingListScreenState extends ConsumerState<MeetingListScreen> {
 
           // ── Grouped list ──────────────────────────────────────────────────
           Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.event_busy_outlined,
-                          size: 52,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.noMeetings,
-                          style: GoogleFonts.inter(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
+            child: meetingsAsync.isLoading && allMeetings.isEmpty
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: items.length,
-                    itemBuilder: (_, i) {
-                      final item = items[i];
-                      if (item is _GroupKey) {
-                        return _GroupHeader(title: item.label(l10n));
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _MeetingCard(
-                          meeting: item as MeetingModel,
-                          l10n: l10n,
+                : filtered.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.event_busy_outlined,
+                              size: 52,
+                              color: scheme.onSurfaceVariant
+                                  .withValues(alpha: 0.35),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              l10n.noMeetings,
+                              style: GoogleFonts.inter(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
+                      )
+                    : RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () =>
+                            ref.read(meetingNotifierProvider.notifier).refresh(),
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) {
+                            final item = items[i];
+                            if (item is _GroupKey) {
+                              return _GroupHeader(title: item.label(l10n));
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _MeetingCard(
+                                meeting: item as MeetingModel,
+                                l10n: l10n,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
           ),
         ],
       ),
@@ -259,12 +271,12 @@ class _FilterCard extends StatelessWidget {
 
     final bg = isSelected
         ? (isDark
-            ? color.withValues(alpha: 0.18)
-            : color.withValues(alpha: 0.07))
+            ? color.withValues(alpha: 0.32)
+            : color.withValues(alpha: 0.10))
         : scheme.surface;
 
     final borderColor = isSelected
-        ? color.withValues(alpha: isDark ? 0.55 : 0.50)
+        ? color.withValues(alpha: isDark ? 0.90 : 0.60)
         : Theme.of(context).dividerColor;
 
     return GestureDetector(
@@ -280,9 +292,9 @@ class _FilterCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: isSelected
-                  ? color.withValues(alpha: 0.12)
+                  ? color.withValues(alpha: isDark ? 0.35 : 0.18)
                   : Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-              blurRadius: isSelected ? 10 : 6,
+              blurRadius: isSelected ? 14 : 6,
               offset: const Offset(0, 3),
             ),
           ],
@@ -378,6 +390,14 @@ class _MeetingCard extends StatelessWidget {
       '${d.day}.${d.month.toString().padLeft(2, '0')}.${d.year}  '
       '${d.hour}:${d.minute.toString().padLeft(2, '0')}';
 
+  String _typeLabel(String type) => switch (type) {
+        'individual' => 'Individual (1:1)',
+        'group'      => 'Guruh',
+        'online'     => 'Online',
+        'phone'      => 'Telefon',
+        _            => type,
+      };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -385,7 +405,6 @@ class _MeetingCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () => context.push('/home/meetings/${meeting.id}/attendance'),
-      onLongPress: () => context.push('/home/meetings/${meeting.id}/edit'),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -421,6 +440,11 @@ class _MeetingCard extends StatelessWidget {
             _Row(
               icon: Icons.calendar_today_outlined,
               text: _fmt(meeting.scheduledAt),
+            ),
+            const SizedBox(height: 4),
+            _Row(
+              icon: Icons.category_outlined,
+              text: _typeLabel(meeting.type),
             ),
             const SizedBox(height: 4),
             _Row(icon: Icons.location_on_outlined, text: meeting.location),

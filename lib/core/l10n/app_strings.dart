@@ -23,14 +23,8 @@ class AppStrings {
   String get viewAll => _t('Barchasi', 'Все', 'View All');
   String get assignedYouth =>
       _t('Biriktirilgan yoshlar', 'Молодёжь', 'Assigned Youth');
-  String get individualPlans =>
-      _t('Individual rejalar', 'Планы', 'Individual Plans');
   String get meetings => _t('Uchrashuvlar', 'Встречи', 'Meetings');
-  String get avgAiScore =>
-      _t("O'rtacha AI ball", 'Средний AI балл', 'Avg AI Score');
-  String get lastMonthUp =>
-      _t("+12% o'tgan oy", '+12% прош. мес.', '+12% last month');
-  String get completedSuffix =>
+String get completedSuffix =>
       _t('bajarilgan', 'выполнено', 'completed');
   String get scheduledSuffix =>
       _t('rejalashtirilgan', 'запланировано', 'scheduled');
@@ -57,17 +51,8 @@ class AppStrings {
   String get russian => 'Русский';
   String get english => 'English';
 
-  // Plans
-  String get plans => _t('Rejalar', 'Планы', 'Plans');
-  String get noPlans => _t("Rejalar yo'q", 'Планов нет', 'No plans');
-  String get all => _t('Barchasi', 'Все', 'All');
-  String get draft => _t('Qoralama', 'Черновик', 'Draft');
-  String get inProgress => _t('Jarayonda', 'В процессе', 'In Progress');
-  String get completedStatus => _t('Bajarildi', 'Выполнено', 'Completed');
-  String get cancelled => _t('Bekor', 'Отменено', 'Cancelled');
-  String get step => _t('bosqich', 'этап', 'step');
-
   // Youth list
+  String get all => _t('Barchasi', 'Все', 'All');
   String get searchHint => _t('Qidirish...', 'Поиск...', 'Search...');
   String get nothingFound =>
       _t('Hech narsa topilmadi', 'Ничего не найдено', 'Nothing found');
@@ -75,6 +60,10 @@ class AppStrings {
   String get filterGraduated => _t('Bitirgan', 'Завершил', 'Graduated');
   String get filterRemoved =>
       _t('Olib tashlangan', 'Удалён', 'Removed');
+  String get filterUnseen =>
+      _t("Ko'rilmagan", 'Не посещённые', 'Unseen');
+  String get unseenYouth =>
+      _t("Ko'rilmagan yoshlar", 'Не посещённые', 'Unseen Youth');
   String get errorPrefix => _t('Xatolik:', 'Ошибка:', 'Error:');
 
   // Meetings

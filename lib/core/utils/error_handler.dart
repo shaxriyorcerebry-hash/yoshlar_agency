@@ -1,17 +1,31 @@
 import 'package:dio/dio.dart';
 
 String getErrorMessage(DioException error) {
-  final detail = error.response?.data?['detail'];
-  return switch (detail) {
+  final data = error.response?.data;
+  String? code;
+
+  if (data is Map) {
+    // Yangi format: { "error": { "code": "..." } }
+    final errorObj = data['error'];
+    if (errorObj is Map) {
+      code = errorObj['code']?.toString();
+    }
+    // Eski format: { "detail": "..." }
+    code ??= data['detail']?.toString();
+  }
+
+  return switch (code) {
     'invalid_credentials' => 'Email yoki parol noto\'g\'ri',
     'invalid_current_password' => 'Joriy parol noto\'g\'ri',
-    'token_expired' => 'Sessiya muddati tugadi',
-    'token_invalid' => 'Token yaroqsiz',
+    'token_expired' || 'wrong_token_type' => 'Sessiya muddati tugadi',
+    'token_invalid' || 'missing_token' => 'Token yaroqsiz',
     'role_not_allowed' => 'Ruxsat yo\'q',
     'youth_not_assigned' => 'Bu yosh sizga biriktirilmagan',
     'youth_not_found' => 'Yosh topilmadi',
     'plan_not_found' => 'Reja topilmadi',
     'meeting_not_found' => 'Uchrashuv topilmadi',
+    'masul_record_not_found' => 'Profil topilmadi',
+    'meeting_same_day_collision' => 'Bu kunda allaqachon uchrashuv mavjud',
     _ => 'Xato yuz berdi',
   };
 }
@@ -35,8 +49,8 @@ AppError handleError(Object e) {
       case DioExceptionType.badResponse:
         final code = e.response?.statusCode;
         if (code == 401) return const AppError(message: 'Ruxsat yo\'q', statusCode: 401);
-        if (code == 404) return const AppError(message: 'Ma\'lumot topilmadi', statusCode: 404);
-        return AppError(message: 'Server xatosi: $code', statusCode: code);
+        final msg = getErrorMessage(e);
+        return AppError(message: msg, statusCode: code);
       default:
         return const AppError(message: 'Tarmoq xatosi');
     }

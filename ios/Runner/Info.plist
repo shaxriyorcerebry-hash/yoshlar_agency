@@ -47,6 +47,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Profil rasmi uchun kamera kerak</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Profil rasmi uchun galereya kerak</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

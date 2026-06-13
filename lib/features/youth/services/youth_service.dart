@@ -22,7 +22,7 @@ class YouthService {
       if (search != null && search.isNotEmpty) 'search': search,
     };
     final res =
-        await DioClient.dio.get('/api/youth', queryParameters: params);
+        await DioClient.dio.get('/api/mobile/masullar/me/youth', queryParameters: params);
     final data = res.data as Map<String, dynamic>;
     return PaginatedYouth(
       items: (data['data'] as List? ?? [])
@@ -33,7 +33,7 @@ class YouthService {
   }
 
   static Future<YouthModel> getById(String id) async {
-    final res = await DioClient.dio.get('/api/youth/$id');
+    final res = await DioClient.dio.get('/api/mobile/masullar/me/youth/$id');
     return YouthModel.fromJson(res.data as Map<String, dynamic>);
   }
 
@@ -46,7 +46,7 @@ class YouthService {
     if (contact != null) data['contact'] = contact;
     if (notes != null) data['notes'] = notes;
     final res =
-        await DioClient.dio.patch('/api/youth/$id', data: data);
+        await DioClient.dio.patch('/api/mobile/masullar/me/youth/$id', data: data);
     return YouthModel.fromJson(res.data as Map<String, dynamic>);
   }
 }

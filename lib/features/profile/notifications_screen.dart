@@ -30,13 +30,12 @@ class _NotifNotifier
     if (current == null) return;
 
     final updated = _applyKey(current, key, value);
-    state = AsyncData(updated); // optimistik
+    state = AsyncData(updated);
 
     try {
       final saved = await ProfileService.updateNotifications(updated);
       if (mounted) state = AsyncData(saved);
     } catch (_) {
-      // Muvaffaqiyatsiz bo'lsa eski holatga qaytaramiz
       if (mounted) state = AsyncData(current);
     }
   }
@@ -72,11 +71,12 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(_notifProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: scheme.surface,
         leading: BackButton(onPressed: () => context.pop()),
         title: const Text('Bildirishnomalar'),
       ),
@@ -91,11 +91,10 @@ class NotificationsScreen extends ConsumerWidget {
                   size: 48, color: AppColors.error),
               const SizedBox(height: 12),
               Text('Yuklab bo\'lmadi',
-                  style: GoogleFonts.inter(color: AppColors.textSecondary)),
+                  style: GoogleFonts.inter(color: scheme.onSurfaceVariant)),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () =>
-                    ref.invalidate(_notifProvider),
+                onPressed: () => ref.invalidate(_notifProvider),
                 child: const Text('Qayta urinish'),
               ),
             ],
@@ -147,14 +146,18 @@ class _NotifList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06), blurRadius: 8),
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
+              blurRadius: 8),
         ],
       ),
       child: Column(
@@ -171,7 +174,7 @@ class _NotifList extends ConsumerWidget {
               style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: scheme.onSurface,
               ),
             ),
           );

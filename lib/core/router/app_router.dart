@@ -7,13 +7,13 @@ import '../../features/auth/auth_provider.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/youth/youth_list_screen.dart';
 import '../../features/youth/youth_detail_screen.dart';
-import '../../features/plans/plan_list_screen.dart';
-import '../../features/plans/plan_form_screen.dart';
-import '../../features/plans/plan_detail_screen.dart';
+import '../../features/youth/providers/youth_provider.dart';
 import '../../features/meetings/meeting_list_screen.dart';
 import '../../features/meetings/meeting_form_screen.dart';
 import '../../features/meetings/meeting_edit_screen.dart';
 import '../../features/meetings/meeting_attendance_screen.dart';
+import '../../features/meetings/providers/meeting_provider.dart';
+import '../../features/masul/providers/masul_provider.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/change_password_screen.dart';
@@ -32,7 +32,16 @@ class RouterNotifier extends ChangeNotifier {
   final Ref _ref;
 
   RouterNotifier(this._ref) {
-    _ref.listen<AuthState>(authProvider, (_, __) => notifyListeners());
+    _ref.listen<AuthState>(authProvider, (prev, next) {
+      // Auth tasdiqlanganda darhol ma'lumotlarni yuklashni boshlash —
+      // splash screen ko'rsatilayotganda background da ketadi.
+      if (next.isAuthenticated && !(prev?.isAuthenticated ?? false)) {
+        _ref.read(youthNotifierProvider);
+        _ref.read(meetingNotifierProvider);
+        _ref.read(masulStatsProvider);
+      }
+      notifyListeners();
+    });
   }
 
   String? redirect(BuildContext context, GoRouterState state) {
@@ -78,36 +87,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           // ── Youth ────────────────────────────────────────────────────────
           GoRoute(
             path: '/home/youth',
-            builder: (_, __) => const YouthListScreen(),
+            builder: (_, state) => YouthListScreen(
+              initialFilter: state.uri.queryParameters['filter'],
+            ),
             routes: [
               GoRoute(
                 path: ':id',
                 builder: (_, state) =>
                     YouthDetailScreen(youthId: state.pathParameters['id']!),
-              ),
-            ],
-          ),
-
-          // ── Plans ────────────────────────────────────────────────────────
-          GoRoute(
-            path: '/home/plans',
-            builder: (_, __) => const PlanListScreen(),
-            routes: [
-              GoRoute(
-                path: 'new',
-                builder: (_, __) => const PlanFormScreen(),
-              ),
-              GoRoute(
-                path: ':id',
-                builder: (_, state) =>
-                    PlanDetailScreen(planId: state.pathParameters['id']!),
-                routes: [
-                  GoRoute(
-                    path: 'edit',
-                    builder: (_, state) => PlanFormScreen(
-                        planId: state.pathParameters['id']),
-                  ),
-                ],
               ),
             ],
           ),

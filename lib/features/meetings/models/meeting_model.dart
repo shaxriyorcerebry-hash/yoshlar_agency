@@ -71,6 +71,7 @@ class MeetingModel {
   final String youthId;
   final String youthName;
   final DateTime scheduledAt;
+  final String type;
   final String location;
   final String agenda;
   final AttendanceStatus attendanceStatus;
@@ -84,6 +85,7 @@ class MeetingModel {
     required this.youthId,
     required this.youthName,
     required this.scheduledAt,
+    required this.type,
     required this.location,
     required this.agenda,
     required this.attendanceStatus,
@@ -100,6 +102,7 @@ class MeetingModel {
       youthId: (json['youthId'] as String?) ?? '',
       youthName: (json['youthName'] as String?) ?? '',
       scheduledAt: _parseDateTime(json['scheduledAt'] as String?),
+      type: (json['type'] as String?) ?? 'individual',
       location: (json['location'] as String?) ?? '',
       agenda: (json['agenda'] as String?) ?? '',
       attendanceStatus:
@@ -129,6 +132,7 @@ class MeetingModel {
   MeetingModel copyWith({
     String? youthName,
     DateTime? scheduledAt,
+    String? type,
     String? location,
     String? agenda,
     AttendanceStatus? attendanceStatus,
@@ -142,6 +146,7 @@ class MeetingModel {
       youthId: youthId,
       youthName: youthName ?? this.youthName,
       scheduledAt: scheduledAt ?? this.scheduledAt,
+      type: type ?? this.type,
       location: location ?? this.location,
       agenda: agenda ?? this.agenda,
       attendanceStatus: attendanceStatus ?? this.attendanceStatus,

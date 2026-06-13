@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/error_handler.dart';
 import '../../shared/widgets/status_badge.dart';
 import 'models/youth_model.dart';
 import 'providers/youth_provider.dart';
 
 class YouthListScreen extends ConsumerStatefulWidget {
-  const YouthListScreen({super.key});
+  final String? initialFilter;
+  const YouthListScreen({super.key, this.initialFilter});
 
   @override
   ConsumerState<YouthListScreen> createState() => _YouthListScreenState();
@@ -18,6 +21,27 @@ class YouthListScreen extends ConsumerStatefulWidget {
 class _YouthListScreenState extends ConsumerState<YouthListScreen> {
   String _search = '';
   YouthStatus? _filter;
+  bool _unseenOnly = false;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialFilter == 'unseen') _unseenOnly = true;
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _search = v);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,11 +59,19 @@ class _YouthListScreenState extends ConsumerState<YouthListScreen> {
         children: [
           _SearchBar(
             hintText: l10n.searchHint,
-            onChanged: (v) => setState(() => _search = v),
+            onChanged: _onSearchChanged,
           ),
           _FilterChips(
             selected: _filter,
-            onSelected: (s) => setState(() => _filter = s),
+            unseenOnly: _unseenOnly,
+            onSelected: (s) => setState(() {
+              _filter = s;
+              _unseenOnly = false;
+            }),
+            onUnseenSelected: () => setState(() {
+              _unseenOnly = !_unseenOnly;
+              if (_unseenOnly) _filter = null;
+            }),
             l10n: l10n,
           ),
           Expanded(
@@ -47,12 +79,7 @@ class _YouthListScreenState extends ConsumerState<YouthListScreen> {
               loading: () => const Center(
                 child: CircularProgressIndicator(color: AppColors.primary),
               ),
-              error: (e, _) => Center(
-                child: Text(
-                  '${l10n.errorPrefix} $e',
-                  style: GoogleFonts.inter(color: scheme.onSurfaceVariant),
-                ),
-              ),
+              error: (e, _) => _ErrorView(error: e),
               data: (youths) {
                 final filtered = youths.where((y) {
                   final matchSearch = _search.isEmpty ||
@@ -60,8 +87,9 @@ class _YouthListScreenState extends ConsumerState<YouthListScreen> {
                           .toLowerCase()
                           .contains(_search.toLowerCase()) ||
                       y.phone.contains(_search);
-                  final matchFilter =
-                      _filter == null || y.status == _filter;
+                  final matchFilter = _unseenOnly
+                      ? y.isUnseen
+                      : (_filter == null || y.status == _filter);
                   return matchSearch && matchFilter;
                 }).toList();
 
@@ -135,12 +163,16 @@ class _SearchBar extends StatelessWidget {
 
 class _FilterChips extends ConsumerWidget {
   final YouthStatus? selected;
+  final bool unseenOnly;
   final ValueChanged<YouthStatus?> onSelected;
+  final VoidCallback onUnseenSelected;
   final AppStrings l10n;
 
   const _FilterChips({
     required this.selected,
+    required this.unseenOnly,
     required this.onSelected,
+    required this.onUnseenSelected,
     required this.l10n,
   });
 
@@ -149,12 +181,32 @@ class _FilterChips extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final filters = <(String, YouthStatus?)>[
+    final statusFilters = <(String, YouthStatus?)>[
       (l10n.all, null),
       (l10n.filterActive, YouthStatus.active),
       (l10n.filterGraduated, YouthStatus.graduated),
       (l10n.filterRemoved, YouthStatus.removed),
     ];
+
+    ChoiceChip buildChip(String label, bool isSelected, VoidCallback onTap) {
+      return ChoiceChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (_) => onTap(),
+        selectedColor: isDark
+            ? AppColors.primary.withValues(alpha: 0.2)
+            : const Color(0xFFF0FDF9),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          color: isSelected ? AppColors.primary : scheme.onSurfaceVariant,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+        ),
+        side: BorderSide(
+          color: isSelected ? AppColors.primary : Theme.of(context).dividerColor,
+        ),
+        backgroundColor: scheme.surface,
+      );
+    }
 
     return Container(
       color: scheme.surface,
@@ -162,35 +214,19 @@ class _FilterChips extends ConsumerWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: filters.map((f) {
-            final isSelected = selected == f.$2;
-            return Padding(
+          children: [
+            ...statusFilters.map((f) {
+              final isSelected = !unseenOnly && selected == f.$2;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: buildChip(f.$1, isSelected, () => onSelected(f.$2)),
+              );
+            }),
+            Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(f.$1),
-                selected: isSelected,
-                onSelected: (_) => onSelected(f.$2),
-                selectedColor: isDark
-                    ? AppColors.primary.withValues(alpha: 0.2)
-                    : const Color(0xFFF0FDF9),
-                labelStyle: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: isSelected
-                      ? AppColors.primary
-                      : scheme.onSurfaceVariant,
-                  fontWeight: isSelected
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                ),
-                side: BorderSide(
-                  color: isSelected
-                      ? AppColors.primary
-                      : Theme.of(context).dividerColor,
-                ),
-                backgroundColor: scheme.surface,
-              ),
-            );
-          }).toList(),
+              child: buildChip(l10n.filterUnseen, unseenOnly, onUnseenSelected),
+            ),
+          ],
         ),
       ),
     );
@@ -285,6 +321,39 @@ class _YouthCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  final Object error;
+  const _ErrorView({required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final msg = handleError(error).message;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline_rounded,
+                size: 48, color: scheme.onSurfaceVariant),
+            const SizedBox(height: 16),
+            Text(
+              msg,
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+              textAlign: TextAlign.center,
             ),
           ],
         ),

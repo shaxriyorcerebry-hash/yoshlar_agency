@@ -84,12 +84,6 @@ class AppDrawer extends StatelessWidget {
                 activeRoute: location,
               ),
               _DrawerItem(
-                icon: Icons.description_outlined,
-                label: 'Individual rejalar',
-                route: '/home/plans',
-                activeRoute: location,
-              ),
-              _DrawerItem(
                 icon: Icons.calendar_today_outlined,
                 label: 'Uchrashuvlar',
                 route: '/home/meetings',
@@ -144,12 +138,7 @@ class _DrawerItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: () {
             Navigator.of(context).pop();
-            // Plans is not a bottom-nav tab — push so back button works
-            if (route.startsWith('/home/plans')) {
-              context.push(route);
-            } else {
-              context.go(route);
-            }
+            context.go(route);
           },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
