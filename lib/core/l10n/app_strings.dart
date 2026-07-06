@@ -38,6 +38,8 @@ String get completedSuffix =>
   String get langTheme =>
       _t("Til va ko'rinish", 'Язык и тема', 'Language & Theme');
   String get sessions => _t('Sessiyalar', 'Сессии', 'Sessions');
+  String get privacyPolicy =>
+      _t('Maxfiylik siyosati', 'Политика конфиденциальности', 'Privacy Policy');
   String get logout => _t('Chiqish', 'Выйти', 'Logout');
   String get employee => _t('Masul hodim', 'Ответственный', 'Employee');
 
@@ -65,6 +67,12 @@ String get completedSuffix =>
   String get unseenYouth =>
       _t("Ko'rilmagan yoshlar", 'Не посещённые', 'Unseen Youth');
   String get errorPrefix => _t('Xatolik:', 'Ошибка:', 'Error:');
+  String get retry => _t('Qayta urinish', 'Повторить', 'Retry');
+  String get countUnit => _t('ta', 'шт', '');
+  String get searchYouthHint => _t(
+      "Ism yoki ID bo'yicha qidirish", 'Поиск по имени или ID', 'Search by name or ID');
+  String get noPhone =>
+      _t('Raqam mavjud emas', 'Номер отсутствует', 'No phone number');
 
   // Meetings
   String get noMeetings =>

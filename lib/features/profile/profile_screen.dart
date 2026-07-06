@@ -139,6 +139,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               label: l10n.sessions,
               onTap: () => context.push('/home/profile/sessions'),
             ),
+            _MenuItem(
+              icon: Icons.shield_outlined,
+              label: l10n.privacyPolicy,
+              onTap: () => context.push('/home/profile/privacy'),
+            ),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

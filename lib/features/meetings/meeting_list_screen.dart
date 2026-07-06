@@ -4,9 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/status_badge.dart';
+import '../../shared/widgets/ui_kit.dart';
 import 'models/meeting_model.dart';
 import 'providers/meeting_provider.dart';
+
+// Uchrashuv holati → rang xaritasi (holat pill uchun)
+Color _meetingStatusColor(AttendanceStatus s) => switch (s) {
+      AttendanceStatus.scheduled => const Color(0xFF2563EB),
+      AttendanceStatus.attended => AppColors.success,
+      AttendanceStatus.noShow => AppColors.error,
+      AttendanceStatus.rescheduled => AppColors.warning,
+    };
 
 // ─── Filter enum ─────────────────────────────────────────────────────────────
 
@@ -19,15 +27,6 @@ extension _FilterX on _Filter {
       case _Filter.attended:  return l.meetingDone;
       case _Filter.scheduled: return l.meetingScheduled;
       case _Filter.noShow:    return l.meetingCancelled;
-    }
-  }
-
-  IconData get icon {
-    switch (this) {
-      case _Filter.all:       return Icons.calendar_month_outlined;
-      case _Filter.attended:  return Icons.check_circle_outline;
-      case _Filter.scheduled: return Icons.access_time_outlined;
-      case _Filter.noShow:    return Icons.cancel_outlined;
     }
   }
 
@@ -158,8 +157,22 @@ class _MeetingListScreenState extends ConsumerState<MeetingListScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(l10n.navMeetings),
-        centerTitle: false,
+        titleSpacing: 16,
+        toolbarHeight: 64,
+        title: Row(
+          children: [
+            Text(
+              l10n.navMeetings,
+              style: GoogleFonts.inter(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 10),
+            CountPill(count: allMeetings.length, unit: l10n.countUnit),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
@@ -169,19 +182,19 @@ class _MeetingListScreenState extends ConsumerState<MeetingListScreen> {
       ),
       body: Column(
         children: [
-          // ── Filter cards ──────────────────────────────────────────────────
+          // ── Filtr pill'lari ───────────────────────────────────────────────
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
             child: Row(
               children: _Filter.values.map((f) {
                 return Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: _FilterCard(
-                    filter: f,
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterPill(
+                    label: f.label(l10n),
                     count: _countFor(f, allMeetings),
-                    isSelected: _selected == f,
-                    l10n: l10n,
+                    selected: _selected == f,
+                    color: f.activeColor,
                     onTap: () => setState(() => _selected = f),
                   ),
                 );
@@ -241,104 +254,6 @@ class _MeetingListScreenState extends ConsumerState<MeetingListScreen> {
                       ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ─── Filter card ─────────────────────────────────────────────────────────────
-
-class _FilterCard extends StatelessWidget {
-  final _Filter filter;
-  final int count;
-  final bool isSelected;
-  final AppStrings l10n;
-  final VoidCallback onTap;
-
-  const _FilterCard({
-    required this.filter,
-    required this.count,
-    required this.isSelected,
-    required this.l10n,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color  = filter.activeColor;
-
-    final bg = isSelected
-        ? (isDark
-            ? color.withValues(alpha: 0.32)
-            : color.withValues(alpha: 0.10))
-        : scheme.surface;
-
-    final borderColor = isSelected
-        ? color.withValues(alpha: isDark ? 0.90 : 0.60)
-        : Theme.of(context).dividerColor;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 148,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: isSelected ? 1.5 : 1),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected
-                  ? color.withValues(alpha: isDark ? 0.35 : 0.18)
-                  : Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-              blurRadius: isSelected ? 14 : 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    filter.label(l10n),
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: isSelected ? color : scheme.onSurfaceVariant,
-                      height: 1.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$count',
-                    style: GoogleFonts.inter(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected ? color : scheme.onSurface,
-                      height: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(
-              filter.icon,
-              size: 20,
-              color: isSelected ? color : scheme.onSurfaceVariant,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -406,15 +321,16 @@ class _MeetingCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => context.push('/home/meetings/${meeting.id}/attendance'),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Theme.of(context).dividerColor),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-              blurRadius: 8,
+              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -422,38 +338,77 @@ class _MeetingCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                InitialsAvatar(
+                    initials: initialsOf(meeting.youthName), size: 48),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    meeting.youthName,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          meeting.youthName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _typeLabel(meeting.type),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                StatusBadge.meeting(meeting.attendanceStatus),
+                const SizedBox(width: 8),
+                StatusPill(
+                  label: meeting.attendanceStatus.label,
+                  color: _meetingStatusColor(meeting.attendanceStatus),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            _Row(
-              icon: Icons.calendar_today_outlined,
-              text: _fmt(meeting.scheduledAt),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : const Color(0xFFF6F8F9),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  _Row(
+                    icon: Icons.calendar_today_outlined,
+                    text: _fmt(meeting.scheduledAt),
+                  ),
+                  if (meeting.location.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    _Row(
+                        icon: Icons.location_on_outlined,
+                        text: meeting.location),
+                  ],
+                  if (meeting.agenda.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    _Row(icon: Icons.notes_outlined, text: meeting.agenda),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 4),
-            _Row(
-              icon: Icons.category_outlined,
-              text: _typeLabel(meeting.type),
-            ),
-            const SizedBox(height: 4),
-            _Row(icon: Icons.location_on_outlined, text: meeting.location),
-            if (meeting.agenda.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              _Row(icon: Icons.notes_outlined, text: meeting.agenda),
-            ],
             if (meeting.rescheduledTo != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

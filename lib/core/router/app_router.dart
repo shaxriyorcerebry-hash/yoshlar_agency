@@ -20,6 +20,7 @@ import '../../features/profile/change_password_screen.dart';
 import '../../features/profile/preferences_screen.dart';
 import '../../features/profile/notifications_screen.dart';
 import '../../features/profile/sessions_screen.dart';
+import '../../features/profile/privacy_policy_screen.dart';
 import '../../shared/widgets/app_drawer.dart';
 import '../../core/l10n/app_strings.dart';
 import 'shell_key.dart';
@@ -152,6 +153,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'sessions',
                 builder: (_, __) => const SessionsScreen(),
+              ),
+              GoRoute(
+                path: 'privacy',
+                builder: (_, __) => const PrivacyPolicyScreen(),
               ),
             ],
           ),

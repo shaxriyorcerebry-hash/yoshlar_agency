@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/status_badge.dart';
+import '../../shared/widgets/ui_kit.dart';
 import '../meetings/providers/meeting_provider.dart';
 import '../meetings/models/meeting_model.dart';
 import 'models/youth_model.dart';
@@ -161,12 +163,12 @@ class _YouthDetailScreenState extends ConsumerState<YouthDetailScreen>
   }
 }
 
-class _ProfileHeader extends StatelessWidget {
+class _ProfileHeader extends ConsumerWidget {
   final YouthModel youth;
   const _ProfileHeader({required this.youth});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -175,21 +177,7 @@ class _ProfileHeader extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       child: Row(
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(
-                color: AppColors.avatarBg, shape: BoxShape.circle),
-            child: Center(
-              child: Text(
-                youth.initials,
-                style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
+          InitialsAvatar(initials: youth.initials, size: 64),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -197,6 +185,8 @@ class _ProfileHeader extends StatelessWidget {
               children: [
                 Text(
                   youth.fullName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -207,25 +197,36 @@ class _ProfileHeader extends StatelessWidget {
                   children: [
                     StatusBadge.youth(youth.status),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? scheme.surfaceContainerHighest
-                            : Theme.of(context).scaffoldBackgroundColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Theme.of(context).dividerColor),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? scheme.surfaceContainerHighest
+                              : Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border:
+                              Border.all(color: Theme.of(context).dividerColor),
+                        ),
+                        child: Text(youth.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: scheme.onSurfaceVariant)),
                       ),
-                      child: Text(youth.category,
-                          style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: scheme.onSurfaceVariant)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                _InfoRow(icon: Icons.phone_outlined, text: youth.phone),
+                _InfoRow(
+                  icon: Icons.phone_outlined,
+                  text: youth.phone.isEmpty
+                      ? ref.watch(l10nProvider).noPhone
+                      : youth.phone,
+                  muted: youth.phone.isEmpty,
+                ),
                 if (youth.dateOfBirth != null)
                   _InfoRow(
                     icon: Icons.cake_outlined,
@@ -244,21 +245,28 @@ class _ProfileHeader extends StatelessWidget {
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _InfoRow({required this.icon, required this.text});
+  final bool muted;
+  const _InfoRow({required this.icon, required this.text, this.muted = false});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final color = muted
+        ? scheme.onSurfaceVariant.withValues(alpha: 0.6)
+        : scheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Row(
         children: [
-          Icon(icon, size: 13, color: scheme.onSurfaceVariant),
+          Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
           Expanded(
             child: Text(text,
                 style: GoogleFonts.inter(
-                    fontSize: 12, color: scheme.onSurfaceVariant)),
+                    fontSize: 12,
+                    color: color,
+                    fontStyle:
+                        muted ? FontStyle.italic : FontStyle.normal)),
           ),
         ],
       ),

@@ -6,9 +6,16 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/error_handler.dart';
-import '../../shared/widgets/status_badge.dart';
+import '../../shared/widgets/ui_kit.dart';
 import 'models/youth_model.dart';
 import 'providers/youth_provider.dart';
+
+// Youth status → rang xaritasi (holat pill uchun)
+Color _youthStatusColor(YouthStatus s) => switch (s) {
+      YouthStatus.active => AppColors.success,
+      YouthStatus.graduated => const Color(0xFF3B82F6),
+      YouthStatus.removed => AppColors.error,
+    };
 
 class YouthListScreen extends ConsumerStatefulWidget {
   final String? initialFilter;
@@ -48,20 +55,36 @@ class _YouthListScreenState extends ConsumerState<YouthListScreen> {
     final l10n = ref.watch(l10nProvider);
     final asyncYouths = ref.watch(youthListProvider);
     final scheme = Theme.of(context).colorScheme;
+    final allYouths = asyncYouths.valueOrNull ?? const <YouthModel>[];
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(l10n.navYouth),
-        centerTitle: false,
+        titleSpacing: 16,
+        toolbarHeight: 64,
+        title: Row(
+          children: [
+            Text(
+              l10n.navYouth,
+              style: GoogleFonts.inter(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 10),
+            CountPill(count: allYouths.length, unit: l10n.countUnit),
+          ],
+        ),
       ),
       body: Column(
         children: [
           _SearchBar(
-            hintText: l10n.searchHint,
+            hintText: l10n.searchYouthHint,
             onChanged: _onSearchChanged,
           ),
           _FilterChips(
+            youths: allYouths,
             selected: _filter,
             unseenOnly: _unseenOnly,
             onSelected: (s) => setState(() {
@@ -79,7 +102,11 @@ class _YouthListScreenState extends ConsumerState<YouthListScreen> {
               loading: () => const Center(
                 child: CircularProgressIndicator(color: AppColors.primary),
               ),
-              error: (e, _) => _ErrorView(error: e),
+              error: (e, _) => _ErrorView(
+                error: e,
+                onRetry: () =>
+                    ref.read(youthNotifierProvider.notifier).refresh(),
+              ),
               data: (youths) {
                 final filtered = youths.where((y) {
                   final matchSearch = _search.isEmpty ||
@@ -93,21 +120,39 @@ class _YouthListScreenState extends ConsumerState<YouthListScreen> {
                   return matchSearch && matchFilter;
                 }).toList();
 
+                Future<void> onRefresh() =>
+                    ref.read(youthNotifierProvider.notifier).refresh();
+
                 if (filtered.isEmpty) {
-                  return Center(
-                    child: Text(
-                      l10n.nothingFound,
-                      style: GoogleFonts.inter(
-                          color: scheme.onSurfaceVariant),
+                  return RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: onRefresh,
+                    child: ListView(
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.5,
+                          child: Center(
+                            child: Text(
+                              l10n.nothingFound,
+                              style: GoogleFonts.inter(
+                                  color: scheme.onSurfaceVariant),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }
 
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _YouthCard(youth: filtered[i]),
+                return RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: onRefresh,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) => _YouthCard(youth: filtered[i]),
+                  ),
                 );
               },
             ),
@@ -161,7 +206,8 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-class _FilterChips extends ConsumerWidget {
+class _FilterChips extends StatelessWidget {
+  final List<YouthModel> youths;
   final YouthStatus? selected;
   final bool unseenOnly;
   final ValueChanged<YouthStatus?> onSelected;
@@ -169,6 +215,7 @@ class _FilterChips extends ConsumerWidget {
   final AppStrings l10n;
 
   const _FilterChips({
+    required this.youths,
     required this.selected,
     required this.unseenOnly,
     required this.onSelected,
@@ -176,41 +223,23 @@ class _FilterChips extends ConsumerWidget {
     required this.l10n,
   });
 
+  int _count(YouthStatus? s) =>
+      s == null ? youths.length : youths.where((y) => y.status == s).length;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final statusFilters = <(String, YouthStatus?)>[
-      (l10n.all, null),
-      (l10n.filterActive, YouthStatus.active),
-      (l10n.filterGraduated, YouthStatus.graduated),
-      (l10n.filterRemoved, YouthStatus.removed),
+    final statusFilters = <(String, YouthStatus?, Color)>[
+      (l10n.all, null, AppColors.primary),
+      (l10n.filterActive, YouthStatus.active, AppColors.success),
+      (l10n.filterGraduated, YouthStatus.graduated, const Color(0xFF3B82F6)),
+      (l10n.filterRemoved, YouthStatus.removed, AppColors.error),
     ];
-
-    ChoiceChip buildChip(String label, bool isSelected, VoidCallback onTap) {
-      return ChoiceChip(
-        label: Text(label),
-        selected: isSelected,
-        onSelected: (_) => onTap(),
-        selectedColor: isDark
-            ? AppColors.primary.withValues(alpha: 0.2)
-            : const Color(0xFFF0FDF9),
-        labelStyle: GoogleFonts.inter(
-          fontSize: 13,
-          color: isSelected ? AppColors.primary : scheme.onSurfaceVariant,
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-        ),
-        side: BorderSide(
-          color: isSelected ? AppColors.primary : Theme.of(context).dividerColor,
-        ),
-        backgroundColor: scheme.surface,
-      );
-    }
 
     return Container(
       color: scheme.surface,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -219,12 +248,21 @@ class _FilterChips extends ConsumerWidget {
               final isSelected = !unseenOnly && selected == f.$2;
               return Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: buildChip(f.$1, isSelected, () => onSelected(f.$2)),
+                child: FilterPill(
+                  label: f.$1,
+                  count: _count(f.$2),
+                  selected: isSelected,
+                  color: f.$3,
+                  onTap: () => onSelected(f.$2),
+                ),
               );
             }),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: buildChip(l10n.filterUnseen, unseenOnly, onUnseenSelected),
+            FilterPill(
+              label: l10n.filterUnseen,
+              count: youths.where((y) => y.isUnseen).length,
+              selected: unseenOnly,
+              color: AppColors.warning,
+              onTap: onUnseenSelected,
             ),
           ],
         ),
@@ -245,82 +283,57 @@ class _YouthCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => context.go('/home/youth/${youth.id}'),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Theme.of(context).dividerColor),
           boxShadow: [
             BoxShadow(
-              color: Colors.black
-                  .withValues(alpha: isDark ? 0.25 : 0.06),
-              blurRadius: 8,
+              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _InitialsAvatar(initials: youth.initials),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    youth.fullName,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InitialsAvatar(initials: youth.initials, size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      youth.fullName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: scheme.onSurface,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    youth.district,
-                    style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.phone_outlined,
-                          size: 12, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
-                      Text(
-                        youth.phone,
-                        style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                StatusBadge.youth(youth.status),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: Theme.of(context).dividerColor),
-                  ),
-                  child: Text(
-                    youth.category,
-                    style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant),
-                  ),
+                ),
+                const SizedBox(width: 8),
+                StatusPill(
+                  label: youth.status.label,
+                  color: _youthStatusColor(youth.status),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            InfoChipRow(
+              badge: youth.categoryNumber,
+              text: youth.categoryLabel.isEmpty
+                  ? youth.category
+                  : youth.categoryLabel,
+              showChevron: true,
             ),
           ],
         ),
@@ -329,13 +342,15 @@ class _YouthCard extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
+class _ErrorView extends ConsumerWidget {
   final Object error;
-  const _ErrorView({required this.error});
+  final VoidCallback onRetry;
+  const _ErrorView({required this.error, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = ref.watch(l10nProvider);
     final msg = handleError(error).message;
     return Center(
       child: Padding(
@@ -355,6 +370,18 @@ class _ErrorView extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(l10n.retry),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 20, vertical: 12),
+              ),
+            ),
           ],
         ),
       ),
@@ -362,26 +389,3 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-class _InitialsAvatar extends StatelessWidget {
-  final String initials;
-  const _InitialsAvatar({required this.initials});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: const BoxDecoration(
-          color: AppColors.avatarBg, shape: BoxShape.circle),
-      child: Center(
-        child: Text(
-          initials,
-          style: GoogleFonts.inter(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w700),
-        ),
-      ),
-    );
-  }
-}

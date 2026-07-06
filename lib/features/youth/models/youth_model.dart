@@ -105,8 +105,18 @@ class YouthModel {
   }
 
   String get initials {
-    final parts = fullName.split(' ');
+    // Ketma-ket bo'shliqlar bo'sh bo'laklar hosil qiladi — ularni tashlab yuboramiz
+    final parts =
+        fullName.split(' ').where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return fullName.isNotEmpty ? fullName[0].toUpperCase() : '?';
+    return parts.isNotEmpty ? parts[0][0].toUpperCase() : '?';
   }
+
+  /// Kategoriya boshidagi raqam ("01. Probatsiya..." → "01"). Yo'q bo'lsa bo'sh.
+  String get categoryNumber =>
+      RegExp(r'^\s*(\d+)').firstMatch(category)?.group(1) ?? '';
+
+  /// Kategoriya matni — boshidagi raqam va nuqtasiz.
+  String get categoryLabel =>
+      category.replaceFirst(RegExp(r'^\s*\d+\s*[.\-)]*\s*'), '').trim();
 }
